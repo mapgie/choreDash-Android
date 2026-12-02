@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   check:
-    uses: mapgie/android-Actions/.github/workflows/license-sync.yml@55fd01778230063aca02eb208c0a73e33541c497
+    uses: mapgie/android-Actions/.github/workflows/license-sync.yml@babf57d2f16a57796b284d433c37fa4a43accd90
     with:
       screen-file: LicensesScreen.kt
       screen-path: app/src/main/java/com/mapgie/dash/ui/screens/licenses/LicensesScreen.kt

@@ -8,6 +8,6 @@ permissions:
 
 jobs:
   release:
-    uses: mapgie/android-Actions/.github/workflows/release.yml@7a6f9e177ee5e65836115bbd0e2bb4adea899887
+    uses: mapgie/android-Actions/.github/workflows/release.yml@babf57d2f16a57796b284d433c37fa4a43accd90
     with:
       app-name: Dash
