@@ -74,7 +74,8 @@ app/src/main/java/com/mapgie/dash/
     repository/               # ChoreRepository, TaskRepository (Supabase); ReminderRepository (on-device)
     preferences/              # DataStore: SettingsRepository, CategoryStyleStore, ChoreSnoozeStore,
                               #   ChoreLeadStore (per-chore "Show from"),
-                              #   TagStickerStore (which ids this phone has met on a sticker)
+                              #   TagStickerStore (which ids this phone has met on a sticker),
+                              #   TaskRingStore (which tasks this phone has rung for)
     supabase/                 # SupabaseClientProvider, user-facing error trimming
     database/                 # Room (dash.db): saved custom colour themes only
   di/                         # Hilt modules

@@ -44,7 +44,7 @@ class AlarmActionReceiver : BroadcastReceiver() {
                 val result = goAsync()
                 CoroutineScope(Dispatchers.IO).launch {
                     try {
-                        taskRepository.markReminded(taskId)
+                        taskRepository.recordRing(taskId)
                     } catch (_: Exception) {
                         // Non-fatal: notification already dismissed; sync will happen on next open.
                     } finally {
@@ -57,7 +57,7 @@ class AlarmActionReceiver : BroadcastReceiver() {
                 val reminderId = intent.getStringExtra(NotificationHelper.EXTRA_REMINDER_ID) ?: return
                 val subject = intent.getStringExtra(NotificationHelper.EXTRA_REMINDER_SUBJECT) ?: "Reminder"
                 // Preserve the task link across the snooze, otherwise the re-fired
-                // reminder never marks its linked task as reminded.
+                // reminder never records the ring for its linked task.
                 val taskId = intent.getStringExtra(NotificationHelper.EXTRA_TASK_ID)
                 silenceAndClear(nm, AlertIds.reminder(reminderId))
                 alarmScheduler.scheduleReminder(

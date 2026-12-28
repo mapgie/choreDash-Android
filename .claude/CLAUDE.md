@@ -102,6 +102,7 @@ reading code.
 | An edit sheet | `ui/components/Edit<Thing>Sheet.kt` / `AddReminderSheet.kt`; shared rows in `ui/components/sheet/SheetParts.kt` | Drafts in `data/model/SheetDraft.kt` |
 | When a memo or tag-alarm rings, arms, advances | `data/model/Reminder.kt` (memo lifecycle) and `data/model/TagAlarm.kt` (tag-alarm rules); `ReminderSchedule.kt` for the words | `ReminderModelTest`, `TagAlarmModelTest`, `ReminderScheduleTest` |
 | Saved NFC tags, attaching them to chores | `data/repository/NfcTagRepository.kt`; pure rules in `data/model/NfcTag.kt` (`nfcTagChanges`) | `NfcTagTest`; Settings › NFC tags is `TagsSubScreen` + `TagsUiStateTest` |
+| Whether a task's reminder still needs to ring after a restart | `data/model/TaskRing.kt` (`awaitsReminder`), `data/preferences/TaskRingStore.kt` | `TaskRingTest`; LESSONS #72 |
 | Arming / turning off a tag-alarm from anywhere | `tagalarm/TagAlarmService.kt` (the only entry point) | Callers: `MainActivity`, `RemindersListViewModel`, `ReminderViewViewModel` |
 | What happens on an NFC tap | `MainActivity.handleNfcIntent` → `routeScannedTag` (tag-alarm first, then chore paths) | `nfc/NfcHandler.kt` for reading, writing, erasing |
 | Scheduling, ringing, boot, snooze | `alarm/AlarmScheduler.kt` (`syncReminder` after every mutation), `AlarmReceiver`, `AlarmActionReceiver`, `BootWorker`, `AlarmRingService` (owns the ring) + `AlarmRinger`, `AlarmActivity` (the ring screen) | `notification/NotificationHelper.kt` for channels and the full-screen intent |

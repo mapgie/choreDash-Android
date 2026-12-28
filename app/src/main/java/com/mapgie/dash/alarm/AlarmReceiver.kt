@@ -57,8 +57,8 @@ class AlarmReceiver : BroadcastReceiver() {
                             // A repeating memo comes back with its next ring armed; a
                             // once-only one is now spent and syncReminder just clears it.
                             reminderRepository.recordRing(reminderId)?.let { alarmScheduler.syncReminder(it) }
-                            // If this reminder is linked to a task, also mark it reminded in Supabase.
-                            taskId?.let { taskRepository.markReminded(it) }
+                            // A linked task has had its ring too, or BootWorker would ring for it again.
+                            taskId?.let { taskRepository.recordRing(it) }
                         } catch (_: Exception) {
                             // Non-fatal: notification already shown; sync will happen on next open.
                         }
@@ -70,8 +70,8 @@ class AlarmReceiver : BroadcastReceiver() {
                             NotificationHelper.taskReminder(context, taskId, taskTitle, deliveryMode),
                         )
                         try {
-                            // Mark reminded=true in Supabase so other clients know the alert was sent.
-                            taskRepository.markReminded(taskId)
+                            // On this phone only: the push to other devices must still go out.
+                            taskRepository.recordRing(taskId)
                         } catch (_: Exception) {
                             // Non-fatal: notification already shown; sync will happen on next open.
                         }

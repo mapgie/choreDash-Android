@@ -1655,3 +1655,25 @@ the caller's checkout via `$GITHUB_ACTION_PATH`. A reusable workflow can't
 reach its own repo's files with a relative path (`./` is the caller's repo),
 so a script the shared workflow runs belongs in an action beside it, pinned by
 SHA like any other. Change the check in android-Actions, then move the pins.
+
+---
+
+## 72. A shared "already sent" flag belongs to the sender that reads it, not to every client that alerts
+
+The Android alarm set `todos.reminded = true` when it rang, "so other clients know
+the alert was sent". The server's push job reads the same column as "nothing left
+to send", so a phone that rang first cancelled the push, and any retry of a failed
+one, for every device in the household. The column was doing two jobs: "the push
+went out" (shared) and "this phone has rung" (per device, so `BootWorker` does not
+ring again after a restart).
+
+- **Per-device facts live on the device.** `TaskRingStore` keeps when this phone
+  last rang for each task. The app reads `reminded` and never writes it on a shared
+  row.
+- **Before removing a write, find every reader.** Dropping the update alone would
+  have made `BootWorker` ring for each past reminder after every restart.
+- **Store when it rang, not just that it did.** Compared with `reminder_at`, a
+  changed reminder time becomes a new reminder with nothing to reset.
+- **A new device has no history.** Bound late delivery
+  (`MISSED_TASK_REMINDER_WINDOW`), or its first pass rings for everything old. The
+  same bound says when a stored ring can be dropped.
