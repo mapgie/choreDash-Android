@@ -31,6 +31,13 @@ the table above) and resets `-beta.N` to `beta.1`. Promoting out of beta (droppi
 `-beta.N` suffix) remains a manual edit.
 
 ---
+## [0.46.4] - 2026-12-28
+
+### Fixed
+- Changing a shared task's reminder time after its push went out now lets a push go out at the new time
+- Editing a task after its alarm rang no longer makes the same alarm ring again after a restart
+
+---
 ## [0.46.3] - 2026-12-28
 
 ### Changed

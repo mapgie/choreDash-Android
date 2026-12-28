@@ -1,7 +1,0 @@
-{
-  "bump": "patch",
-  "fixed": [
-    "Changing a shared task's reminder time after its push went out now lets a push go out at the new time",
-    "Editing a task after its alarm rang no longer makes the same alarm ring again after a restart"
-  ]
-}

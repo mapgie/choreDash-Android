@@ -15,8 +15,8 @@ android {
         applicationId = "com.mapgie.dash"
         minSdk = 26
         targetSdk = 35
-        versionCode = 71
-        versionName = "0.46.3"
+        versionCode = 72
+        versionName = "0.46.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
