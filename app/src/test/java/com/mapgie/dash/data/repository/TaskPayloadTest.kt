@@ -5,6 +5,8 @@ import com.mapgie.dash.data.model.TaskInsert
 import com.mapgie.dash.data.model.TaskUpdate
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -42,6 +44,20 @@ class TaskPayloadTest {
         assertTrue("completed_at" !in payload)
         assertTrue("archived_at" !in payload)
         assertTrue("reminded" !in payload)
+    }
+
+    @Test
+    fun `a changed reminder time clears the sent mark, so a push goes out at the new time`() {
+        val update = TaskUpdate(title = "t", reminderAt = "2026-09-02T09:00:00Z")
+        val patch = editTaskPatch(update, reminderChanged = true)
+        assertEquals(JsonPrimitive(false), patch["reminded"])
+        assertEquals(JsonPrimitive("2026-09-02T09:00:00Z"), patch["reminder_at"])
+        assertEquals(JsonNull, patch["owner"])
+    }
+
+    @Test
+    fun `an edit that keeps the reminder time leaves the sent mark, so no push repeats`() {
+        assertTrue("reminded" !in editTaskPatch(TaskUpdate(title = "t"), reminderChanged = false))
     }
 
     @Test

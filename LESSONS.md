@@ -1668,7 +1668,7 @@ went out" (shared) and "this phone has rung" (per device, so `BootWorker` does n
 ring again after a restart).
 
 - **Per-device facts live on the device.** `TaskRingStore` keeps when this phone
-  last rang for each task. The app reads `reminded` and never writes it on a shared
+  last rang for each task. The app reads `reminded` and never sets it on a shared
   row.
 - **Before removing a write, find every reader.** Dropping the update alone would
   have made `BootWorker` ring for each past reminder after every restart.
@@ -1677,3 +1677,9 @@ ring again after a restart).
 - **A new device has no history.** Bound late delivery
   (`MISSED_TASK_REMINDER_WINDOW`), or its first pass rings for everything old. The
   same bound says when a stored ring can be dropped.
+- **Whoever changes the time re-arms the sender.** An edit that moved `reminder_at`
+  left `reminded = true` from the old time, so the new time got no push. The edit now
+  clears the mark in the same PATCH, only when the time really changed: compare
+  instants to the minute, not strings, or an unrelated edit sends the old one again.
+- **Editing is not re-creating.** Rebuilding a task's memo on every save lost its rung
+  mark, so renaming a task after its alarm made it ring again after a restart.

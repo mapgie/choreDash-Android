@@ -58,6 +58,22 @@ class TaskModelTest {
     }
 
     @Test
+    fun `only a different minute, a new reminder or a cleared one counts as a changed reminder`() {
+        val stored = task().copy(reminderAt = "2026-09-01T09:00:25Z")
+        assertEquals(false, stored.reminderChangesTo("2026-09-01T09:00:00Z"))
+        assertEquals(true, stored.reminderChangesTo("2026-09-01T09:01:00Z"))
+        assertEquals(true, stored.reminderChangesTo(null))
+        assertEquals(true, task().reminderChangesTo("2026-09-01T09:00:00Z"))
+        assertEquals(false, task().reminderChangesTo(null))
+    }
+
+    @Test
+    fun `a reminder time written with an offset is the same reminder`() {
+        val stored = task().copy(reminderAt = "2026-09-01T09:00:00+00:00")
+        assertEquals(false, stored.reminderChangesTo("2026-09-01T09:00:00Z"))
+    }
+
+    @Test
     fun `priority strings parse with NORMAL as the fallback`() {
         assertEquals(TaskPriority.HIGHER, task(priority = "higher").priorityEnum())
         assertEquals(TaskPriority.LOWER, task(priority = "lower").priorityEnum())

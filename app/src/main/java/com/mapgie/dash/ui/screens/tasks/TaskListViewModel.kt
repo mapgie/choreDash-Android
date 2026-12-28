@@ -26,6 +26,7 @@ import com.mapgie.dash.data.model.isDone
 import com.mapgie.dash.data.model.isPrivate
 import com.mapgie.dash.data.model.priorityEnum
 import com.mapgie.dash.data.model.remindAtInstant
+import com.mapgie.dash.data.model.reminderChangesTo
 import com.mapgie.dash.data.model.reminderInstant
 import com.mapgie.dash.data.model.urgency
 import com.mapgie.dash.data.preferences.CategoryStyleStore
@@ -329,23 +330,35 @@ class TaskListViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching {
                 val old = _uiState.value.tasks.find { it.id == id }
-                val oldReminderAt = old?.reminderAt
+                val task = taskRepository.updateTask(id, update)
                 // Cancel old-style task alarm (backward compat for reminders created before this change)
-                if (oldReminderAt != null) alarmScheduler.cancelTask(id)
+                if (old?.reminderAt != null) alarmScheduler.cancelTask(id)
                 // Reconcile only the memo that mirrors this task's own reminder_at (it
                 // carries the exact same fire time); leave every other reminder the user
                 // attached to the task in place, so editing a task never wipes them.
-                if (oldReminderAt != null) {
+                val mirrors = old?.reminderAt?.let { at ->
                     reminderRepository.loadReminders()
-                        .filter { it.taskId == id && it.archivedAt == null && it.remindAt == oldReminderAt }
-                        .forEach { reminder ->
-                            alarmScheduler.cancelReminder(reminder.id)
-                            reminderRepository.deleteReminder(reminder.id)
-                        }
-                }
-                val task = taskRepository.updateTask(id, update)
-                if (task.reminderAt != null) {
-                    task.reminderInstant()?.let { at ->
+                        .filter { it.taskId == id && it.archivedAt == null && it.remindAt == at }
+                }.orEmpty()
+                if (mirrors.isNotEmpty() && old?.reminderChangesTo(task.reminderAt) == false) {
+                    // Same time: keep the memo with its rung mark. A fresh copy of one that
+                    // already rang would ring again after the next restart (LESSONS #72).
+                    // Its time follows the row's, so the next edit still finds it.
+                    mirrors.forEach { memo ->
+                        reminderRepository.replace(
+                            memo.copy(subject = task.title, remindAt = task.reminderAt ?: memo.remindAt)
+                        )?.let { alarmScheduler.syncReminder(it) }
+                    }
+                } else {
+                    mirrors.forEach { memo ->
+                        alarmScheduler.cancelReminder(memo.id)
+                        reminderRepository.deleteReminder(memo.id)
+                    }
+                    val at = task.reminderInstant()
+                    // With no memo and an unchanged time already past (set on the web, or
+                    // rung before memos existed), there is nothing left to ring.
+                    val owed = old?.reminderChangesTo(task.reminderAt) != false || at?.isAfter(Instant.now()) == true
+                    if (task.reminderAt != null && at != null && owed) {
                         val reminder = reminderRepository.addReminder(
                             ReminderInsert(subject = task.title, remindAt = task.reminderAt, taskId = task.id)
                         )

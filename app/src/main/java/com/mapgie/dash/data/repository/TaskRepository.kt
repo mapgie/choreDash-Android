@@ -8,11 +8,14 @@ import com.mapgie.dash.data.model.TaskUpdate
 import com.mapgie.dash.data.model.awaitsReminder
 import com.mapgie.dash.data.model.isPrivateCategory
 import com.mapgie.dash.data.model.privateMove
+import com.mapgie.dash.data.model.reminderChangesTo
 import com.mapgie.dash.data.preferences.PrivateItemStore
 import com.mapgie.dash.data.preferences.TaskRingStore
 import com.mapgie.dash.data.supabase.SupabaseClientProvider
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
@@ -66,7 +69,12 @@ class TaskRepository @Inject constructor(
     suspend fun updateTask(taskId: String, update: TaskUpdate): TaskDto {
         val stored = privateStore.current().task(taskId)
         return when (privateMove(stored != null, update.category)) {
-            PrivateMove.STAY_SHARED -> patchTask(taskId, editTaskPayload(update))
+            PrivateMove.STAY_SHARED -> {
+                // Read the row as it is now, not as the list last saw it: the push may
+                // have gone out since.
+                val row = fetchShared(taskId) ?: throw IllegalStateException("Task $taskId not found")
+                patchTask(taskId, editTaskPatch(update, reminderChanged = row.reminderChangesTo(update.reminderAt)))
+            }
             PrivateMove.STAY_PRIVATE -> updatePrivate(taskId) { it.edited(update) }
             PrivateMove.TO_PRIVATE -> {
                 // Copy the shared row onto this phone with its completion, archival
@@ -110,7 +118,10 @@ class TaskRepository @Inject constructor(
         else patchTask(taskId, archivedAtPayload(at))
     }
 
-    private suspend fun patchTask(taskId: String, payload: Map<String, String?>): TaskDto {
+    private suspend fun patchTask(taskId: String, payload: Map<String, String?>): TaskDto =
+        patchTask(taskId, payload.toPatch())
+
+    private suspend fun patchTask(taskId: String, payload: JsonObject): TaskDto {
         val client = requireClient()
         return client.from("todos")
             .update(payload) {
@@ -202,7 +213,8 @@ class TaskRepository @Inject constructor(
 /**
  * Full edit-sheet save: the sheet owns exactly these columns and always submits
  * all of them, with null meaning "clear". Completion, archival, and reminded
- * state are deliberately absent so an edit never clobbers them.
+ * state are deliberately absent so an edit never clobbers them ([editTaskPatch]
+ * adds the one exception).
  */
 internal fun editTaskPayload(update: TaskUpdate): Map<String, String?> = mapOf(
     "title" to update.title,
@@ -214,6 +226,19 @@ internal fun editTaskPayload(update: TaskUpdate): Map<String, String?> = mapOf(
     "due_period" to update.duePeriod,
     "reminder_at" to update.reminderAt,
 )
+
+/**
+ * The PATCH for an edit-sheet save. With [reminderChanged] it also clears
+ * `reminded`: a new time is a new reminder, and the server's push job skips a row
+ * still marked as sent for the old one. Any other edit leaves the mark alone, or
+ * the old reminder would be pushed again.
+ */
+internal fun editTaskPatch(update: TaskUpdate, reminderChanged: Boolean): JsonObject {
+    val columns = editTaskPayload(update).toPatch()
+    return if (reminderChanged) JsonObject(columns + ("reminded" to JsonPrimitive(false))) else columns
+}
+
+private fun Map<String, String?>.toPatch(): JsonObject = JsonObject(mapValues { JsonPrimitive(it.value) })
 
 /** Single-column payload flipping completion; null restores the task to active. */
 internal fun completedAtPayload(completedAt: String?): Map<String, String?> =
@@ -238,7 +263,7 @@ internal fun TaskDto.edited(update: TaskUpdate): TaskDto = copy(
     dueDate = update.dueDate,
     duePeriod = update.duePeriod,
     reminderAt = update.reminderAt,
-    reminded = if (update.reminderAt != reminderAt) false else reminded,
+    reminded = if (reminderChangesTo(update.reminderAt)) false else reminded,
 )
 
 /** A private row for a New task: the insert's columns under [id], created now, nothing else set. */
