@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 @Serializable
 data class TaskDto(
@@ -116,6 +117,16 @@ fun TaskDto.urgency(): TaskUrgency {
 
 fun TaskDto.reminderInstant(): Instant? =
     reminderAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
+
+/**
+ * True when [newReminderAt] is a different reminder from the stored one, so it is
+ * owed its own alert. Compared to the minute, as instants: the edit sheet works in
+ * whole minutes, and Supabase writes the same time in another format.
+ */
+fun TaskDto.reminderChangesTo(newReminderAt: String?): Boolean {
+    fun minute(at: Instant?) = at?.truncatedTo(ChronoUnit.MINUTES)
+    return minute(reminderInstant()) != minute(newReminderAt?.let { runCatching { Instant.parse(it) }.getOrNull() })
+}
 
 fun TaskDto.priorityEnum(): TaskPriority = TaskPriority.fromWire(priority)
 
