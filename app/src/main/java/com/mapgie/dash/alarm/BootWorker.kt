@@ -55,7 +55,7 @@ class BootWorker @AssistedInject constructor(
                     // Fire time elapsed while the device was off (or the alarm was lost):
                     // deliver late rather than never.
                     NotificationHelper.showTaskReminder(applicationContext, task.id, task.title, deliveryMode)
-                    taskRepository.markReminded(task.id)
+                    taskRepository.recordRing(task.id)
                 }
             }
         }
@@ -70,7 +70,7 @@ class BootWorker @AssistedInject constructor(
                     reminder.sound,
                 )
                 reminderRepository.recordRing(reminder.id)?.let { alarmScheduler.syncReminder(it) }
-                reminder.taskId?.let { taskRepository.markReminded(it) }
+                reminder.taskId?.let { taskRepository.recordRing(it) }
             }
         }
         Result.success()

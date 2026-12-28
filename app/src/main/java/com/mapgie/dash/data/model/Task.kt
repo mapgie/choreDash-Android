@@ -56,7 +56,6 @@ data class TaskUpdate(
     @SerialName("completed_at") val completedAt: String? = null,
     @SerialName("archived_at") val archivedAt: String? = null,
     @SerialName("reminder_at") val reminderAt: String? = null,
-    @SerialName("reminded") val reminded: Boolean? = null
 )
 
 /**

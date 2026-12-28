@@ -5,9 +5,11 @@ import com.mapgie.dash.data.model.PrivateMove
 import com.mapgie.dash.data.model.TaskDto
 import com.mapgie.dash.data.model.TaskInsert
 import com.mapgie.dash.data.model.TaskUpdate
+import com.mapgie.dash.data.model.awaitsReminder
 import com.mapgie.dash.data.model.isPrivateCategory
 import com.mapgie.dash.data.model.privateMove
 import com.mapgie.dash.data.preferences.PrivateItemStore
+import com.mapgie.dash.data.preferences.TaskRingStore
 import com.mapgie.dash.data.supabase.SupabaseClientProvider
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
@@ -28,6 +30,7 @@ import javax.inject.Singleton
 class TaskRepository @Inject constructor(
     private val clientProvider: SupabaseClientProvider,
     private val privateStore: PrivateItemStore,
+    private val ringStore: TaskRingStore,
 ) {
     private suspend fun requireClient() = clientProvider.awaitClient()
 
@@ -117,15 +120,17 @@ class TaskRepository @Inject constructor(
             .decodeSingle<TaskDto>()
     }
 
-    suspend fun markReminded(taskId: String) {
+    /**
+     * Records that this phone rang for the task, on this phone only. The shared
+     * row's `reminded` is left alone: the server's push job reads it as "already
+     * sent", so setting it here would cancel the push, or the retry of a failed
+     * one, on every device (LESSONS #72).
+     */
+    suspend fun recordRing(taskId: String) {
+        ringStore.record(taskId)
         if (isPrivate(taskId)) {
             privateStore.update { it.updateTask(taskId) { t -> t.copy(reminded = true) } }
-            return
         }
-        val client = requireClient()
-        client.from("todos").update(
-            TaskUpdate(reminded = true)
-        ) { filter { eq("id", taskId) } }
     }
 
     /**
@@ -150,7 +155,8 @@ class TaskRepository @Inject constructor(
     }
 
     // Includes past-due entries: a reminder whose fire time elapsed while the device
-    // was off is still pending until it has actually been shown (reminded flag).
+    // was off is still pending until this phone has rung for it or the server has
+    // marked it reminded (see awaitsReminder).
     // BootWorker decides whether to schedule an alarm or deliver immediately.
     suspend fun pendingReminders(): List<TaskDto> {
         val client = requireClient()
@@ -159,11 +165,9 @@ class TaskRepository @Inject constructor(
                 filter { eq("reminded", false) }
             }
             .decodeList<TaskDto>()
-        val onDevice = privateStore.current().tasks.filter { it.reminded != true }
-        return (shared + onDevice).filter { dto ->
-            if (dto.completedAt != null) return@filter false
-            dto.reminderAt?.let { runCatching { Instant.parse(it) }.getOrNull() } != null
-        }
+        val rings = ringStore.current()
+        val now = Instant.now()
+        return (shared + privateStore.current().tasks).filter { it.awaitsReminder(rings[it.id], now) }
     }
 
     private suspend fun isPrivate(taskId: String): Boolean = privateStore.current().hasTask(taskId)

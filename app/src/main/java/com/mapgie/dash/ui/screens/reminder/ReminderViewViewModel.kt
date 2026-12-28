@@ -92,7 +92,7 @@ class ReminderViewViewModel @Inject constructor(
     private val seedSubject: String? = savedStateHandle.get<String>(REMINDER_VIEW_ARG_SUBJECT)?.takeIf { it.isNotBlank() }
 
     // Task id a standalone reminder is linked to; carried across Snooze so the
-    // re-fired alarm still marks the task reminded (see AlarmActionReceiver).
+    // re-fired alarm still records the task's ring (see AlarmActionReceiver).
     private var linkedTaskId: String? = null
 
     // With a seeded subject the screen is content-ful from the first frame; the
@@ -183,6 +183,8 @@ class ReminderViewViewModel @Inject constructor(
                 .mapNotNull { t ->
                     t.reminderInstant()?.let { UpcomingNudge(ReminderViewKind.TASK, t.id, t.title, it) }
                 }
+                // A shared task may have rung on another phone and not be marked: never "next".
+                .filter { it.at.isAfter(Instant.now()) }
         }
         reminders.await() + tasks.await()
     }
@@ -195,7 +197,7 @@ class ReminderViewViewModel @Inject constructor(
             runCatching {
                 when (kind) {
                     ReminderViewKind.REMINDER -> reminderRepository.markDone(id)?.let { alarmScheduler.syncReminder(it) }
-                    ReminderViewKind.TASK -> taskRepository.markReminded(id)
+                    ReminderViewKind.TASK -> taskRepository.recordRing(id)
                 }
             }.onFailure { e ->
                 _uiState.update { it.copy(error = e.userFacingMessage()) }
