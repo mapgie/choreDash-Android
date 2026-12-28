@@ -31,6 +31,15 @@ the table above) and resets `-beta.N` to `beta.1`. Promoting out of beta (droppi
 `-beta.N` suffix) remains a manual edit.
 
 ---
+## [0.46.3] - 2026-12-28
+
+### Changed
+- After a restart or an app update, reminders for shared tasks set on another device ring late for up to a week after their time, and archived tasks stay quiet
+
+### Fixed
+- A task alarm ringing on this phone no longer cancels the push reminder for the same task, so you may now get both
+
+---
 ## [0.46.2] - 2026-11-24
 
 ### Changed

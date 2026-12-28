@@ -1,9 +1,0 @@
-{
-  "bump": "patch",
-  "changed": [
-    "After a restart or an app update, reminders for shared tasks set on another device ring late for up to a week after their time, and archived tasks stay quiet"
-  ],
-  "fixed": [
-    "A task alarm ringing on this phone no longer cancels the push reminder for the same task, so you may now get both"
-  ]
-}
